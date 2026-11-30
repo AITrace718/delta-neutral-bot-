@@ -95,9 +95,9 @@ En la consola aparecen la dirección (`http://localhost:8080`) y un **token** (t
 
 **Botones:** *Pausar entradas* y *Reanudar entradas*. *Cerrar todo* cierra cada posición y deja el bot en pausa para que no vuelva a entrar. *Reactivar bot* aparece tras una parada por drawdown o STOP.
 
-### Abrirlo desde el móvil con HTTPS (Tailscale)
+### Abrirlo en el móvil
 
-Para instalar una PWA el navegador exige HTTPS. La forma más sencilla y privada es **Tailscale** (gratis para uso personal):
+Para que el móvil llegue al bot sin abrir puertos a internet, usa **Tailscale** (gratis para uso personal):
 
 1. Instala Tailscale en el ordenador del bot y en el móvil, con la misma cuenta.
 2. En el ordenador del bot, con el panel arrancado:
@@ -105,18 +105,33 @@ Para instalar una PWA el navegador exige HTTPS. La forma más sencilla y privada
    sudo tailscale serve --bg 8080
    ```
    Te devuelve una dirección del tipo `https://mi-servidor.tu-red.ts.net`. Si es la primera vez, te pedirá activar HTTPS en tu red de Tailscale con un enlace.
-3. Abre esa dirección en el móvil y pega el token.
-4. **Instálala:**
-   - Android (Chrome): botón *Instalar la app* al final del panel, o menú ⋮ → *Instalar aplicación*.
-   - iPhone (Safari): botón Compartir → *Añadir a pantalla de inicio*.
 
-Solo los dispositivos de tu cuenta de Tailscale pueden ver el panel. **No abras el puerto 8080 a internet** ni arranques con `--host 0.0.0.0` en un VPS sin HTTPS: el token viajaría sin cifrar.
+Después tienes dos formas de abrir la app:
+
+**A. Desde GitHub Pages (dirección fija).** La app está publicada en **https://aitrace718.github.io/delta-neutral-bot-/**. Puedes instalarla aunque el bot esté apagado, y con `?demo` al final la ves con datos de ejemplo.
+- Arranca el bot autorizando esa web:
+  ```bash
+  python -m delta_bot serve --allow-origin https://aitrace718.github.io
+  ```
+  También puedes ponerlo en `config.yaml`: `panel_allowed_origins: ["https://aitrace718.github.io"]`.
+- En la app escribe la dirección de Tailscale y el token. Se guardan en el móvil.
+- Si el navegador pide permiso para acceder a dispositivos de tu red local, acéptalo: es la app conectando con tu bot.
+- Para publicarla tú en tu propio repositorio: Settings → Pages → *Source: GitHub Actions*. Desde ese momento se publica sola cada vez que cambia `delta_bot/web`.
+
+**B. Directamente desde el bot.** Abre en el móvil la dirección de Tailscale y pega el token. No hace falta `--allow-origin`.
+
+**Instalar la app:**
+- Android (Chrome): botón *Instalar la app* al final del panel, o menú ⋮ → *Instalar aplicación*.
+- iPhone (Safari): botón Compartir → *Añadir a pantalla de inicio*.
+
+Solo los dispositivos de tu cuenta de Tailscale llegan al bot, y además hace falta el token. **No abras el puerto 8080 a internet** ni arranques con `--host 0.0.0.0` en un VPS sin HTTPS: el token viajaría sin cifrar.
 
 **Detalles:**
 - La app no tiene que estar abierta para que el bot funcione: el bot corre en el ordenador. Cerrar la app no cambia nada.
 - La app no envía avisos con la pantalla apagada. Para eso usa Telegram (ver más abajo).
 - Para cambiar el token, borra `panel_token.txt` y reinicia `serve`, o fija uno con la variable `PANEL_TOKEN`. En el móvil, *Desconectar este dispositivo* borra el token guardado.
 - Para ver la app con datos de ejemplo, sin bot: añade `?demo` a la dirección.
+- `--allow-origin` solo deja que esa web hable con el bot; sigue haciendo falta el token. Cualquier otra web queda bloqueada.
 
 ## 6. Controlarlo mientras funciona
 
@@ -183,6 +198,9 @@ delta_bot/
   cli.py         comandos
   server.py      panel web: el bot en un hilo + API JSON con token
   web/           la PWA: index.html, app.js, styles.css, service worker, manifest e iconos
+.github/workflows/
+  tests.yml      pasa los tests en cada cambio
+  pages.yml      publica la PWA en GitHub Pages
 tests/           tests: reglas, simulador, fallos de ejecución, reinicios, 30 días de mercado caótico y el panel
 ```
 

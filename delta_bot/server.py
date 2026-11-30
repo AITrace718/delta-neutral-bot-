@@ -186,7 +186,16 @@ class BotRunner:
             log.exception("No se pudo guardar el estado al salir")
 
 
-def make_handler(runner: BotRunner, token: str, equity_path: Path):
+def normalize_origin(origin: str) -> str:
+    """'https://aitrace718.github.io/' -> 'https://aitrace718.github.io' (un origen no lleva ruta)."""
+    o = origin.strip().rstrip("/")
+    parts = urlsplit(o)
+    if parts.scheme not in ("http", "https") or not parts.netloc or parts.path not in ("", "/"):
+        raise ValueError(f"origen no válido: {origin!r} (ejemplo: https://tu-usuario.github.io)")
+    return f"{parts.scheme}://{parts.netloc}".lower()
+
+
+def make_handler(runner: BotRunner, token: str, equity_path: Path, allowed_origins: frozenset[str] = frozenset()):
     bot = runner.bot
     live = bot.cfg.mode == "live"
 
@@ -198,8 +207,20 @@ def make_handler(runner: BotRunner, token: str, equity_path: Path):
             log.debug("%s %s", self.address_string(), fmt % args)
 
         # ---------- utilidades ----------
+        def _cors_origin(self) -> str | None:
+            """Origen permitido de esta petición (la app en GitHub Pages), o None."""
+            origin = (self.headers.get("Origin") or "").lower()
+            return origin if origin and origin in allowed_origins else None
+
+        def _cors_headers(self) -> None:
+            origin = self._cors_origin()
+            if origin and urlsplit(self.path).path.startswith("/api/"):
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Vary", "Origin")
+
         def _headers(self, status: int, ctype: str, length: int, cache: str = "no-store") -> None:
             self.send_response(status)
+            self._cors_headers()
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(length))
             self.send_header("Cache-Control", cache)
@@ -261,6 +282,25 @@ def make_handler(runner: BotRunner, token: str, equity_path: Path):
             self._headers(200, ctype, len(data), cache)
             self.wfile.write(data)
 
+        # ---------- CORS: consulta previa del navegador ----------
+        def do_OPTIONS(self):  # noqa: N802
+            origin = self._cors_origin()
+            if not origin or not urlsplit(self.path).path.startswith("/api/"):
+                self.send_response(403)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+            self.send_header("Access-Control-Max-Age", "600")
+            if self.headers.get("Access-Control-Request-Private-Network") == "true":
+                self.send_header("Access-Control-Allow-Private-Network", "true")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
         # ---------- POST ----------
         def do_POST(self):  # noqa: N802
             url = urlsplit(self.path)
@@ -297,9 +337,12 @@ def make_handler(runner: BotRunner, token: str, equity_path: Path):
 
 
 class PanelServer:
-    def __init__(self, runner: BotRunner, token: str, host: str, port: int, equity_path: Path):
+    def __init__(self, runner: BotRunner, token: str, host: str, port: int, equity_path: Path,
+                 allowed_origins: list[str] | None = None):
         self.runner = runner
-        self.httpd = ThreadingHTTPServer((host, port), make_handler(runner, token, equity_path))
+        self.allowed_origins = frozenset(normalize_origin(o) for o in (allowed_origins or []))
+        self.httpd = ThreadingHTTPServer(
+            (host, port), make_handler(runner, token, equity_path, self.allowed_origins))
         self.httpd.daemon_threads = True
 
     @property

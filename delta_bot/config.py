@@ -70,6 +70,11 @@ class Config:
     spot_taker_fee: float = 0.0007      # nivel base de Hyperliquid
     perp_taker_fee: float = 0.00045
 
+    # --- panel web ---
+    # Webs que pueden usar el panel desde otra dirección, p. ej. la PWA en GitHub Pages:
+    # ["https://tu-usuario.github.io"]. Vacío = solo la app que sirve el propio bot.
+    panel_allowed_origins: list = field(default_factory=list)
+
     # --- ficheros ---
     state_file: str = "state.json"
     log_file: str = "bot.log"
@@ -109,6 +114,7 @@ class Config:
         need(self.chunk_usd >= 50, "chunk_usd >= 50")
         need(isinstance(self.coins, dict) and self.coins, "coins no puede estar vacío")
         need(len(set(self.coins.values())) == len(self.coins), "coins: cada token spot solo una vez")
+        need(isinstance(self.panel_allowed_origins, list), "panel_allowed_origins debe ser una lista")
         for pct_name in (
             "cash_buffer_pct", "max_slippage_pct", "max_entry_basis_pct", "depeg_exit_pct",
             "min_liq_distance", "delever_fraction", "delta_tolerance_pct", "max_drawdown_pct",

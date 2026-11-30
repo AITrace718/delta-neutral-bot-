@@ -120,19 +120,28 @@ def cmd_status(cfg: Config, info: InfoClient, store: StateStore) -> None:
     print()
 
 
-def cmd_serve(cfg: Config, info: InfoClient, store: StateStore, host: str, port: int) -> None:
-    from .server import BotRunner, PanelServer, load_or_create_token
+def cmd_serve(cfg: Config, info: InfoClient, store: StateStore, host: str, port: int,
+              allow_origin: list[str] | None = None) -> None:
+    from .server import BotRunner, PanelServer, load_or_create_token, normalize_origin
+
+    origins = list(cfg.panel_allowed_origins) + list(allow_origin or [])
+    try:
+        origins = sorted({normalize_origin(o) for o in origins})
+    except ValueError as e:
+        raise SystemExit(f"--allow-origin: {e}")
 
     state = store.load()
     bot = Bot(cfg, info, make_executor(cfg, info, state), store, Notifier(), state=state)
     env_token = os.environ.get("PANEL_TOKEN")
     token = load_or_create_token(Path("panel_token.txt"), env_token)
     runner = BotRunner(bot)
-    server = PanelServer(runner, token, host, port, bot.equity_log.path)
+    server = PanelServer(runner, token, host, port, bot.equity_log.path, origins)
     runner.start()
     shown = "localhost" if host in ("127.0.0.1", "localhost") else host
     print(f"\nPanel: http://{shown}:{server.port}")
     print(f"Token: {token}" + ("   (de la variable PANEL_TOKEN)" if env_token else "   (también en panel_token.txt)"))
+    if origins:
+        print("Webs autorizadas a usar el panel: " + ", ".join(origins))
     if host not in ("127.0.0.1", "localhost", "::1"):
         print("Aviso: el panel escucha en la red sin HTTPS. Usa Tailscale (ver README) para el móvil.")
     print("Ctrl+C para parar el bot (las posiciones siguen abiertas y cubiertas).\n")
@@ -164,6 +173,8 @@ def main(argv: list[str] | None = None) -> None:
     sv.add_argument("--host", default="127.0.0.1",
                     help="127.0.0.1 = solo este equipo (por defecto). Usa Tailscale para el móvil")
     sv.add_argument("--port", type=int, default=8080)
+    sv.add_argument("--allow-origin", action="append", default=[], metavar="URL",
+                    help="web que puede usar el panel, p. ej. https://tu-usuario.github.io (repetible)")
     sv.add_argument("--confirm-live", action="store_true")
     args = p.parse_args(argv)
 
@@ -213,7 +224,7 @@ def main(argv: list[str] | None = None) -> None:
                   "para cerrarlas: python -m delta_bot close-all")
     elif args.cmd == "serve":
         _require_live_confirmation(cfg, args)
-        cmd_serve(cfg, info, store, args.host, args.port)
+        cmd_serve(cfg, info, store, args.host, args.port, args.allow_origin)
     elif args.cmd == "close-all":
         _require_live_confirmation(cfg, args)
         state = store.load()

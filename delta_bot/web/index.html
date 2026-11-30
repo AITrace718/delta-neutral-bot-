@@ -25,13 +25,18 @@
       <path d="M22 24v16M42 24v16" class="tick"/>
     </svg>
     <h1>Conecta con tu bot</h1>
-    <p>Pega el token que aparece en la consola al arrancar el panel. También lo tienes en <code>panel_token.txt</code>.</p>
+    <p id="login-help">Pega el token que aparece en la consola al arrancar el panel. También lo tienes en <code>panel_token.txt</code>.</p>
     <form id="login-form" autocomplete="off">
+      <div id="url-row" hidden>
+        <label for="bot-url">Dirección del bot</label>
+        <input id="bot-url" name="bot-url" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://mi-servidor.tu-red.ts.net">
+      </div>
       <label for="token">Token</label>
       <input id="token" name="token" type="password" inputmode="text" autocapitalize="off" spellcheck="false" required>
       <p id="login-error" class="form-error" role="alert" hidden></p>
       <button type="submit" class="btn btn-primary">Conectar</button>
     </form>
+    <a id="demo-link" class="demo-link" href="?demo" hidden>Ver la app con datos de ejemplo</a>
   </main>
 
   <!-- Panel -->
@@ -127,6 +132,7 @@
 
       <footer class="foot">
         <p id="updated"></p>
+        <p id="conn" hidden></p>
         <button id="install" type="button" class="btn btn-small" hidden>Instalar la app</button>
         <button id="logout" type="button" class="link">Desconectar este dispositivo</button>
       </footer>

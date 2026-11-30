@@ -149,3 +149,65 @@ def test_read_equity_downsamples(tmp_path):
     pts = read_equity(p, "30d", now, max_points=100)
     assert len(pts) == 100 and pts[-1][1] == pytest.approx(1000 + 1999 * 0.01)
     assert 287 <= len(read_equity(p, "24h", now)) <= 289   # 24 h a 5 min, con el borde truncado a segundos
+
+
+@pytest.fixture
+def cors_panel(tmp_path):
+    clock = FakeClock(time.time())
+    fi = FakeInfo.default(clock)
+    cfg = Config(state_file=str(tmp_path / "s.json"), equity_csv="equity.csv").validate()
+    bot = Bot(cfg, fi, PaperExecutor(cfg, fi, clock()), StateStore(cfg.state_file), Notifier(),
+              clock=clock, workdir=tmp_path)
+    runner = BotRunner(bot)
+    server = PanelServer(runner, TOKEN, "127.0.0.1", 0, bot.equity_log.path,
+                         allowed_origins=["https://AITrace718.github.io/"])
+    server.start_in_thread()
+    runner.start()
+    s = requests.Session()
+    s.trust_env = False
+    base = f"http://127.0.0.1:{server.port}"
+    assert wait_for(lambda: s.get(base + "/api/status", headers={"Authorization": f"Bearer {TOKEN}"}).json().get("ready"))
+    yield s, base
+    server.shutdown()
+    runner.shutdown()
+
+
+def test_cors_preflight_and_requests(cors_panel):
+    s, base = cors_panel
+    good = "https://aitrace718.github.io"
+    pre = s.options(base + "/api/status", headers={
+        "Origin": good, "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "authorization", "Access-Control-Request-Private-Network": "true"})
+    assert pre.status_code == 204
+    assert pre.headers["Access-Control-Allow-Origin"] == good
+    assert "Authorization" in pre.headers["Access-Control-Allow-Headers"]
+    assert pre.headers["Access-Control-Allow-Private-Network"] == "true"
+    r = s.get(base + "/api/status", headers={"Origin": good, "Authorization": f"Bearer {TOKEN}"})
+    assert r.ok and r.headers["Access-Control-Allow-Origin"] == good
+    # sin token: 401 legible por la app (lleva cabecera CORS) para mostrar "token incorrecto"
+    r = s.get(base + "/api/status", headers={"Origin": good})
+    assert r.status_code == 401 and r.headers["Access-Control-Allow-Origin"] == good
+
+
+def test_cors_rejects_other_origins(cors_panel):
+    s, base = cors_panel
+    evil = "https://otra-web.github.io"
+    assert s.options(base + "/api/status", headers={"Origin": evil}).status_code == 403
+    r = s.get(base + "/api/status", headers={"Origin": evil, "Authorization": f"Bearer {TOKEN}"})
+    assert "Access-Control-Allow-Origin" not in r.headers
+    # la app y sus ficheros nunca llevan CORS
+    assert s.options(base + "/index.html", headers={"Origin": "https://aitrace718.github.io"}).status_code == 403
+
+
+def test_no_cors_by_default(panel):
+    s, base, auth, *_ = panel
+    r = s.get(base + "/api/status", headers={**auth, "Origin": "https://aitrace718.github.io"})
+    assert "Access-Control-Allow-Origin" not in r.headers
+
+
+def test_normalize_origin():
+    from delta_bot.server import normalize_origin
+    assert normalize_origin("https://AITrace718.github.io/") == "https://aitrace718.github.io"
+    for bad in ("aitrace718.github.io", "https://aitrace718.github.io/delta-neutral-bot-/", "ftp://x"):
+        with pytest.raises(ValueError):
+            normalize_origin(bad)

@@ -5,6 +5,9 @@
   const $ = (id) => document.getElementById(id);
   const POLL_MS = 10000;
   const DEMO = window.DeltaDemo && window.DeltaDemo.active;
+  // data-remote: la app está alojada aparte (GitHub Pages) y el bot vive en otra dirección
+  const REMOTE = document.documentElement.hasAttribute('data-remote');
+  const FORCED_DEMO = document.documentElement.hasAttribute('data-demo');
 
   // ---------- almacenamiento local (puede no existir: modo privado, etc.) ----------
   const store = {
@@ -69,12 +72,24 @@
   }
 
   // ---------- API ----------
+  // Acepta "mi-servidor.ts.net" o "https://mi-servidor.ts.net/"; devuelve null si no vale.
+  function normalizeUrl(raw) {
+    let v = (raw || '').trim();
+    if (!v) return null;
+    if (!/^https?:\/\//i.test(v)) v = `https://${v}`;
+    let u;
+    try { u = new URL(v); } catch (e) { return null; }
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && local)) return null;
+    return (u.origin + u.pathname).replace(/\/+$/, '');
+  }
+
   class Api {
-    constructor(token) { this.token = token; }
+    constructor(token, base) { this.token = token; this.base = base || ''; }
     async req(path, opts = {}) {
       let res;
       try {
-        res = await fetch(path, {
+        res = await fetch(this.base ? `${this.base}/${path}` : path, {
           ...opts,
           cache: 'no-store',
           headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' },
@@ -97,31 +112,56 @@
   const state = { api: null, snap: null, range: '7d', points: [], lastOk: 0, lastEquity: 0, timer: null, busy: false };
 
   // ---------- acceso ----------
+  if (REMOTE) {
+    $('url-row').hidden = false;
+    $('bot-url').required = true;
+    $('bot-url').value = store.get('delta_url') || '';
+    $('demo-link').hidden = false;
+    $('login-help').textContent = 'Escribe la dirección de tu bot (la que te da Tailscale) y el token que aparece '
+      + 'en la consola al arrancar el panel. El token también está en panel_token.txt.';
+  }
+
   function showLogin(message) {
     $('app').hidden = true;
     $('login').hidden = false;
     const err = $('login-error');
     err.hidden = !message;
     err.textContent = message || '';
-    $('token').focus();
+    (REMOTE && !$('bot-url').value ? $('bot-url') : $('token')).focus();
   }
 
   $('login-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const token = $('token').value.trim();
+    let base = '';
+    if (REMOTE) {
+      base = normalizeUrl($('bot-url').value);
+      if (!base) {
+        showLogin('Escribe la dirección completa del bot, por ejemplo https://mi-servidor.tu-red.ts.net. Tiene que ser https.');
+        return;
+      }
+    }
     if (!token) return;
     const btn = ev.submitter || $('login-form').querySelector('button');
     btn.disabled = true;
     try {
-      const api = new Api(token);
+      const api = new Api(token, base);
       await api.post('login');
       store.set('delta_token', token);
+      if (REMOTE) {
+        store.set('delta_url', base);
+        $('conn').hidden = false;
+        $('conn').textContent = `Conectado a ${new URL(base).host}`;
+      }
       state.api = api;
       $('token').value = '';
       showApp();
     } catch (e) {
-      showLogin(e.auth ? 'Ese token no es el del bot. Cópialo de nuevo de la consola o de panel_token.txt.'
-        : 'No se pudo conectar con el bot. Comprueba que el panel está arrancado y que la dirección es la correcta.');
+      if (e.auth) showLogin('Ese token no es el del bot. Cópialo de nuevo de la consola o de panel_token.txt.');
+      else if (REMOTE) {
+        showLogin(`No se pudo conectar con ${base}. Comprueba que el bot está arrancado con serve y --allow-origin, `
+          + 'que Tailscale está activo en este móvil y, si el navegador te pide permiso para acceder a dispositivos de tu red, que lo has aceptado.');
+      } else showLogin('No se pudo conectar con el bot. Comprueba que el panel está arrancado y que la dirección es la correcta.');
     } finally {
       btn.disabled = false;
     }
@@ -133,7 +173,10 @@
     state.api = null;
     showLogin(message);
   }
-  $('logout').addEventListener('click', () => logout());
+  $('logout').addEventListener('click', () => {
+    if (DEMO) { location.href = location.pathname; return; }   // salir de la demo
+    logout();
+  });
 
   // ---------- ciclo de actualización ----------
   function showApp() {
@@ -561,17 +604,22 @@
   });
   window.addEventListener('appinstalled', () => { $('install').hidden = true; });
 
-  if ('serviceWorker' in navigator && !DEMO) {
+  if ('serviceWorker' in navigator && !FORCED_DEMO) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* sin modo sin conexión */ });
   }
 
   // ---------- arranque ----------
   if (DEMO) {
     state.api = window.DeltaDemo.createApi();
-    $('logout').hidden = true;
+    $('logout').textContent = 'Salir de la demo';
+    $('logout').hidden = FORCED_DEMO;
+    $('conn').hidden = false;
+    $('conn').textContent = 'Datos de ejemplo: no hay ningún bot conectado.';
     showApp();
   } else {
     const tok = store.get('delta_token');
-    if (tok) { state.api = new Api(tok); showApp(); } else showLogin();
+    const base = REMOTE ? normalizeUrl(store.get('delta_url')) : '';
+    if (REMOTE && base) { $('conn').hidden = false; $('conn').textContent = `Conectado a ${new URL(base).host}`; }
+    if (tok && (!REMOTE || base)) { state.api = new Api(tok, base); showApp(); } else showLogin();
   }
 })();

@@ -48,3 +48,7 @@ chunk_usd: 500             # entra y sale en trozos para no mover el precio
 loop_seconds: 60
 spot_taker_fee: 0.0007     # nivel base; ajústalo si tienes descuento
 perp_taker_fee: 0.00045
+
+# --- Panel web ---
+# Webs que pueden usar el panel desde otra dirección (la app publicada en GitHub Pages).
+# panel_allowed_origins: ["https://aitrace718.github.io"]

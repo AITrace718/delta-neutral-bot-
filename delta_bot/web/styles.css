@@ -84,6 +84,7 @@ code { font-size: 0.9em; color: var(--amber); }
 }
 .login input:focus-visible { outline: none; border-color: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 28%, transparent); }
 .login .btn { width: 100%; }
+.demo-link { display: inline-block; margin-top: 22px; color: var(--muted); text-decoration: underline; padding: 8px 0; }
 .form-error { color: var(--loss) !important; margin: -4px 0 14px !important; }
 
 /* ---------- Barra superior ---------- */
