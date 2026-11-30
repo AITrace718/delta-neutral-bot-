@@ -1,0 +1,50 @@
+# Copia este fichero como config.yaml y ajústalo.
+# Los porcentajes van en fracción: 0.02 = 2 %.
+
+# paper   = simulación con precios reales de Hyperliquid, sin dinero (empieza aquí)
+# testnet = órdenes reales en la testnet, con fondos de prueba
+# live    = dinero real (exige --confirm-live al arrancar)
+mode: paper
+# api_url: ""             # solo lecturas; déjalo vacío para usar la API oficial de Hyperliquid
+
+# --- Capital ---
+capital_usd: 1000          # el bot nunca usa más que esto, aunque la cuenta tenga más
+max_positions: 1           # monedas a la vez; el capital se reparte entre ellas
+perp_leverage: 2           # 2x: ~2/3 del capital en spot y ~1/3 de margen para el short
+cash_buffer_pct: 0.03
+
+# Perpetuo -> token spot equivalente en Hyperliquid.
+# Solo monedas líquidas en las dos patas. BTC/ETH/SOL en spot son tokens "Unit" (UBTC, UETH, USOL).
+coins:
+  HYPE: HYPE
+  BTC: UBTC
+  ETH: UETH
+  SOL: USOL
+
+# --- Cuándo entrar ---
+entry_min_apr: 0.15        # funding anual mínimo (se toma lo peor entre el actual y la media de 24 h)
+max_breakeven_hours: 72    # si tarda más en recuperar las comisiones, no entra
+min_spot_volume_usd: 500000
+max_slippage_pct: 0.002
+max_entry_basis_pct: 0.005
+
+# --- Cuándo salir ---
+exit_min_apr: 0.03
+exit_lookback_hours: 6
+exit_negative_hours: 3     # 3 horas seguidas pagando funding -> fuera, sin esperar
+min_hold_hours: 24
+rotate_min_apr_gain: 0.25  # solo cambia de moneda si la otra paga 25 puntos más al año
+depeg_exit_pct: 0.03
+
+# --- Riesgo ---
+min_liq_distance: 0.25     # si el precio se acerca a menos del 25 % de la liquidación, reduce
+delever_fraction: 0.25
+delta_tolerance_pct: 0.02
+max_drawdown_pct: 0.05     # pierde un 5 % desde el máximo -> cierra todo y se detiene
+max_consecutive_errors: 5
+
+# --- Ejecución ---
+chunk_usd: 500             # entra y sale en trozos para no mover el precio
+loop_seconds: 60
+spot_taker_fee: 0.0007     # nivel base; ajústalo si tienes descuento
+perp_taker_fee: 0.00045

@@ -1,0 +1,13 @@
+# secretos y estado local: nunca al repositorio
+.env
+panel_token.txt
+state*.json
+state*.json.tmp
+equity*.csv
+bot*.log*
+PAUSE
+STOP
+config.yaml
+.venv/
+__pycache__/
+.pytest_cache/

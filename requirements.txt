@@ -1,0 +1,7 @@
+requests>=2.31
+PyYAML>=6.0
+python-dotenv>=1.0
+# Solo para testnet y live (firma de órdenes):
+hyperliquid-python-sdk>=0.10
+# Para pasar los tests:
+pytest>=7

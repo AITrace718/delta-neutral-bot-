@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142229">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Delta">
+  <meta name="description" content="Panel de control del bot delta neutral de funding">
+  <title>Delta, panel del bot</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Acceso -->
+  <main id="login" class="login" hidden>
+    <svg class="login-mark" viewBox="0 0 64 64" aria-hidden="true">
+      <rect x="6" y="22" width="52" height="20" rx="10" class="vial"/>
+      <ellipse cx="32" cy="32" rx="8" ry="5" class="bubble"/>
+      <path d="M22 24v16M42 24v16" class="tick"/>
+    </svg>
+    <h1>Conecta con tu bot</h1>
+    <p>Pega el token que aparece en la consola al arrancar el panel. También lo tienes en <code>panel_token.txt</code>.</p>
+    <form id="login-form" autocomplete="off">
+      <label for="token">Token</label>
+      <input id="token" name="token" type="password" inputmode="text" autocapitalize="off" spellcheck="false" required>
+      <p id="login-error" class="form-error" role="alert" hidden></p>
+      <button type="submit" class="btn btn-primary">Conectar</button>
+    </form>
+  </main>
+
+  <!-- Panel -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <span class="wordmark">Delta</span>
+        <span id="mode" class="mode"></span>
+      </div>
+      <button id="status" class="status" type="button" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span><span id="status-text">Conectando…</span>
+      </button>
+    </header>
+
+    <div id="banner" class="banner" role="status" hidden>
+      <p id="banner-text"></p>
+      <button id="banner-action" class="btn btn-small" type="button" hidden></button>
+    </div>
+
+    <main class="content">
+      <!-- Lo primero: ¿estoy cubierto? -->
+      <section class="level-card" aria-labelledby="level-title">
+        <h2 id="level-title" class="visually-hidden">Equilibrio de la cobertura</h2>
+        <svg id="level" class="level" viewBox="0 0 320 72" role="img" aria-labelledby="level-desc">
+          <desc id="level-desc">Nivel de burbuja: centrado significa que spot y perps se compensan.</desc>
+          <defs>
+            <linearGradient id="fluid" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#F4CE6A"/>
+              <stop offset="1" stop-color="#D99E2B"/>
+            </linearGradient>
+            <clipPath id="tube-clip"><rect x="8" y="16" width="304" height="40" rx="20"/></clipPath>
+          </defs>
+          <rect x="8" y="16" width="304" height="40" rx="20" class="tube-fluid" fill="url(#fluid)"/>
+          <g clip-path="url(#tube-clip)">
+            <g id="bubble" class="bubble-g">
+              <ellipse cx="160" cy="36" rx="26" ry="13" class="level-bubble"/>
+              <ellipse cx="152" cy="31" rx="10" ry="3.5" class="level-shine"/>
+            </g>
+          </g>
+          <line x1="92" y1="16" x2="92" y2="56" class="level-mark"/>
+          <line x1="228" y1="16" x2="228" y2="56" class="level-mark"/>
+          <rect x="8" y="16" width="304" height="40" rx="20" class="tube-glass"/>
+          <text x="10" y="70" class="level-end">corto</text>
+          <text x="310" y="70" class="level-end" text-anchor="end">largo</text>
+        </svg>
+        <p id="level-text" class="level-text">Cargando…</p>
+      </section>
+
+      <section class="capital" aria-labelledby="capital-title">
+        <h2 id="capital-title" class="label">Capital</h2>
+        <p id="equity" class="equity">—</p>
+        <dl class="stats">
+          <div><dt>Desde el inicio</dt><dd id="since-start">—</dd></div>
+          <div><dt>Anualizado</dt><dd id="annual">—</dd></div>
+          <div id="funding-stat"><dt>Funding cobrado</dt><dd id="funding">—</dd></div>
+        </dl>
+        <div class="meter-row">
+          <div class="meter-label"><span>Caída desde el máximo</span><span id="dd-text">—</span></div>
+          <div class="meter" aria-hidden="true"><span id="dd-bar"></span></div>
+        </div>
+      </section>
+
+      <section class="chart-card" aria-labelledby="chart-title">
+        <div class="section-head">
+          <h2 id="chart-title">Evolución</h2>
+          <div class="segmented" role="tablist" aria-label="Periodo">
+            <button type="button" role="tab" data-range="24h" aria-selected="false">24 h</button>
+            <button type="button" role="tab" data-range="7d" aria-selected="true">7 d</button>
+            <button type="button" role="tab" data-range="30d" aria-selected="false">30 d</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <svg id="chart" class="chart" viewBox="0 0 320 140" preserveAspectRatio="none" role="img" aria-label="Evolución del capital"></svg>
+          <p id="chart-readout" class="chart-readout" aria-live="polite"></p>
+          <p id="chart-empty" class="empty" hidden>Aún no hay datos. El bot guarda el capital cada 5 minutos.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="pos-title">
+        <div class="section-head"><h2 id="pos-title">Posiciones</h2><span id="pos-count" class="count"></span></div>
+        <div id="positions"></div>
+      </section>
+
+      <section aria-labelledby="opp-title">
+        <div class="section-head"><h2 id="opp-title">Oportunidades</h2><span id="opp-sub" class="count"></span></div>
+        <ul id="opps" class="opps"></ul>
+      </section>
+
+      <section aria-labelledby="ev-title">
+        <div class="section-head"><h2 id="ev-title">Actividad</h2></div>
+        <ol id="events" class="events"></ol>
+      </section>
+
+      <footer class="foot">
+        <p id="updated"></p>
+        <button id="install" type="button" class="btn btn-small" hidden>Instalar la app</button>
+        <button id="logout" type="button" class="link">Desconectar este dispositivo</button>
+      </footer>
+    </main>
+
+    <nav class="actions" aria-label="Acciones">
+      <button id="btn-pause" type="button" class="btn">Pausar entradas</button>
+      <button id="btn-close" type="button" class="btn btn-danger">Cerrar todo</button>
+    </nav>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <dialog id="confirm" class="sheet" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title">¿Cerrar todas las posiciones?</h2>
+      <p id="confirm-text">Se vende el spot y se cierra el short de cada posición. Después el bot queda en pausa y no abre nada nuevo hasta que lo reanudes.</p>
+      <div class="sheet-actions">
+        <button value="cancel" class="btn">Cancelar</button>
+        <button value="ok" class="btn btn-danger-solid">Cerrar todo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="demo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
