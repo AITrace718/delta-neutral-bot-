@@ -1,5 +1,5 @@
 /* Service worker: guarda la app para abrirla sin conexión. Nunca guarda datos de la API. */
-const CACHE = 'delta-panel-v1';
+const CACHE = 'delta-panel-v2';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'demo.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.svg',
